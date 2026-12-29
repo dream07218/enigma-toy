@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>恩尼格玛密码机 · Enigma Toy</title>
+<meta name="description" content="一台可以亲手玩的恩尼格玛密码机：转子 I·II·III + 反射器 B，真实的接线与双重步进。敲键盘加密，琥珀灯点亮密文字母，接线板最多 10 对插线，一键演示「加密和解密是同一件事」。">
+<style>
+:root{
+  --bg0:#0c1115; --bg1:#141b21; --panel:#1b232a; --panel-d:#12181d;
+  --steel:#3a4750; --steel-hi:#8fa2b0; --ink:#05080a;
+  --ivory:#e9dec9; --ivory-d:#b9ad95; --muted:#7c8a94;
+  --amber:#ffb347; --amber-hi:#ffd98a; --amber-lo:#b56a12;
+  --red:#e0584a;
+  --font:"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --serif:"Noto Serif SC","Source Han Serif SC","Songti SC","STZhongsong","SimSun",Georgia,serif;
+  --mono:ui-monospace,"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
+}
+*{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html,body{ margin:0; height:100%; overflow:hidden; }
+body{
+  background-color:#10151a;
+  background-image:
+    radial-gradient(ellipse at 50% -10%, rgba(255,179,71,.08), transparent 55%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.022) 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.022) 0 1px, transparent 1px 28px),
+    linear-gradient(180deg, #151d24 0%, #0e1318 60%, #0a0e12 100%);
+  color:var(--ivory);
+  font-family:var(--font);
+  user-select:none; -webkit-user-select:none;
+}
+button{ font-family:inherit; }
+#app{ position:fixed; inset:0; display:flex; flex-direction:column; }
+
+/* ---------- header ---------- */
+.top{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 16px 3px; flex:none; }
+.brand{ display:flex; align-items:center; gap:11px; min-width:0; }
+.logo{ width:42px; height:42px; border-radius:12px; display:grid; place-items:center; font-size:21px; flex:none;
+  background:radial-gradient(circle at 35% 28%, #3a464f, #1c242b 70%);
+  border:2px solid #060a0c; box-shadow:0 0 0 1.5px rgba(255,179,71,.55), 0 0 16px rgba(255,179,71,.18), 3px 3px 0 rgba(0,0,0,.5); }
+h1{ margin:0; font-family:var(--serif); font-size:23px; font-weight:900; letter-spacing:3px; line-height:1.1; white-space:nowrap; color:var(--ivory); text-shadow:0 2px 0 rgba(0,0,0,.4); }
+.brand p{ margin:3px 0 0; font-size:9.5px; letter-spacing:2.2px; color:#c89a55; font-weight:800; white-space:nowrap; }
+.top-right{ display:flex; align-items:center; gap:8px; }
+
+/* ---------- buttons ---------- */
+.btn{
+  appearance:none; border:1.5px solid #46545e; background:linear-gradient(180deg,#28323a,#1c242b); color:var(--ivory);
+  border-radius:9px; padding:7px 12px; font-size:12.5px; font-weight:700; line-height:1;
+  cursor:pointer; box-shadow:0 2px 0 #04070a; white-space:nowrap;
+  transition: transform .07s, box-shadow .07s, background .12s, border-color .12s;
+}
+.btn:hover{ transform:translateY(-1px); box-shadow:0 3px 0 #04070a; background:linear-gradient(180deg,#2f3a43,#202930); border-color:#5b6c78; }
+.btn:active{ transform:translateY(1px); box-shadow:0 1px 0 #04070a; }
+.btn.accent{ border-color:#c98a2e; color:#ffd98a; }
+.btn.accent:hover{ background:linear-gradient(180deg,#3a3323,#262014); }
+.btn.pill{ border-radius:999px; padding:8px 14px; }
+.btn.round{ width:34px; height:34px; padding:0; border-radius:50%; display:grid; place-items:center; font-size:14px; }
+.btn.mini{ width:27px; height:27px; padding:0; border-radius:7px; display:grid; place-items:center; font-size:11px; }
+
+/* ---------- stage ---------- */
+.stage{ flex:1; min-height:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px; padding:4px 12px 6px; }
+.board{
+  position:relative; border:3px solid #050809; border-radius:16px; overflow:hidden;
+  background:radial-gradient(ellipse at 50% 30%, #212b33 0%, #182027 55%, #10161b 100%);
+  box-shadow:0 0 0 2px #44525c, 0 0 0 4.5px #0a0f13, 0 12px 26px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.05);
+}
+canvas#wheels{ display:block; }
+.steppers{ display:flex; align-items:center; justify-content:center; gap:14px; flex-wrap:wrap; }
+.step-group{ display:inline-flex; align-items:center; gap:5px; }
+.rot-name{ font-size:11.5px; color:var(--muted); font-weight:800; letter-spacing:1px; margin-right:1px; }
+.rot-let{ font-family:var(--mono); font-weight:800; font-size:15px; color:var(--amber-hi); width:18px; text-align:center; }
+.rot-notch{ font-size:10px; color:#8a6a3e; font-weight:700; }
+
+/* ---------- dock ---------- */
+.dock{
+  flex:none;
+  padding:8px 12px calc(10px + env(safe-area-inset-bottom));
+  background:linear-gradient(180deg, #1c242b 0%, #151c22 55%, #10161b 100%);
+  border-top:2px solid #44525c;
+  box-shadow:0 -2px 0 #050809, inset 0 1px 0 rgba(143,162,176,.14);
+  display:flex; flex-direction:column; gap:7px;
+}
+.row{ display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px; }
+.row-label{ font-size:11.5px; color:var(--muted); font-weight:800; letter-spacing:1.4px; }
+.chip{
+  font-family:var(--mono); font-size:11px; font-weight:700; color:#c9d4dc;
+  background:rgba(8,13,17,.62); border:1.5px solid #3a4750; border-radius:7px; padding:4px 9px;
+  white-space:nowrap;
+}
+.plugs{ display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px; }
+.plug{
+  position:relative; width:27px; height:27px; padding:0; border-radius:7px; cursor:pointer;
+  font-family:Georgia,"Times New Roman",serif; font-weight:700; font-size:13px; line-height:1;
+  background:#1b232a; border:1.5px solid #3a4750; color:#cfc4ae; touch-action:manipulation;
+  transition: background .12s, border-color .12s, transform .06s;
+}
+.plug:hover{ border-color:#6b7d89; }
+.plug:active{ transform:scale(.94); }
+.plug.pending{ border-color:var(--amber); border-style:dashed; color:var(--amber-hi); animation: pendpulse 1s ease-in-out infinite; }
+@keyframes pendpulse{ 0%,100%{ box-shadow:0 0 0 1px rgba(255,179,71,.2);} 50%{ box-shadow:0 0 0 3px rgba(255,179,71,.35);} }
+.plug.paired{ background:var(--pc); border-color:rgba(0,0,0,.5); color:#10151a; box-shadow:0 2px 0 rgba(0,0,0,.45); }
+.plug .pp{ position:absolute; top:-6px; right:-5px; font-family:var(--mono); font-size:8.5px; font-weight:800; line-height:1.3; padding:0 3px; border-radius:5px; background:#0d1317; color:#f2e6c8; border:1px solid rgba(242,230,200,.45); display:none; }
+.plug.paired .pp{ display:block; }
+
+.kb{ display:flex; flex-direction:column; gap:5px; align-items:center; }
+.krow{ display:flex; gap:5px; justify-content:center; }
+.key{
+  position:relative; width:40px; height:38px; border-radius:9px; border:1.5px solid #4a5761; padding:0;
+  background:linear-gradient(180deg,#2a333b,#1d252b); color:var(--ivory);
+  font-family:Georgia,"Times New Roman",serif; font-weight:700; font-size:17px; cursor:pointer;
+  box-shadow:0 2px 0 #04070a, inset 0 1px 0 rgba(255,255,255,.08); touch-action:manipulation;
+  transition: background .1s, box-shadow .1s, transform .05s, color .1s, border-color .1s;
+}
+.key:hover{ background:linear-gradient(180deg,#323d46,#232c33); }
+.key.down{ transform:translateY(1px); box-shadow:0 1px 0 #04070a; }
+.key.lit{
+  background:radial-gradient(circle at 50% 35%, #fff3cf 0%, #ffc45e 55%, #d98420 100%);
+  color:#2a1503; border-color:#ffd98a;
+  box-shadow:0 0 16px 2px rgba(255,179,71,.65), 0 2px 0 #04070a;
+  animation: lampflick .5s ease;
+}
+@keyframes lampflick{ 0%{ filter:brightness(1.5);} 28%{ filter:brightness(.85);} 55%{ filter:brightness(1.22);} 100%{ filter:brightness(1);} }
+
+.outrow{ display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:7px; }
+#outText{
+  font-family:var(--mono); font-weight:700; font-size:16px; letter-spacing:2.5px; color:var(--amber-hi);
+  background:#0b1014; border:1.5px solid #33404a; border-radius:9px; padding:6px 14px;
+  min-width:min(400px,62vw); max-width:100%; min-height:33px; text-align:center;
+  white-space:pre-wrap; word-break:break-all; box-shadow:inset 0 2px 6px rgba(0,0,0,.65);
+  user-select:text; -webkit-user-select:text;
+}
+#outText:empty::before{ content:'按键盘开始加密…'; color:#5a6a76; font-weight:500; letter-spacing:1px; font-family:var(--font); font-size:12px; }
+
+/* ---------- toasts ---------- */
+.toasts{ position:fixed; top:62px; left:50%; transform:translateX(-50%); z-index:70; display:flex; flex-direction:column; align-items:center; gap:8px; width:max-content; max-width:92vw; pointer-events:none; }
+.toast{ display:flex; align-items:center; gap:10px; padding:8px 16px 8px 10px; border-radius:12px; background:#1d262e; color:#f3e9d2; border:2px solid var(--amber); box-shadow:4px 4px 0 rgba(0,0,0,.55); animation: tin .4s cubic-bezier(.2,1.3,.4,1); max-width:92vw; }
+.toast.out{ animation: tout .35s ease forwards; }
+@keyframes tin{ from{ opacity:0; transform:translateY(-16px) rotate(-1.2deg);} to{ opacity:1; transform:none;} }
+@keyframes tout{ to{ opacity:0; transform:translateY(-10px) scale(.95);} }
+.t-ico{ font-size:22px; }
+.t-body b{ display:block; font-size:13.5px; letter-spacing:.2px; }
+.t-body small{ display:block; font-size:11.5px; color:#9fb0bc; margin-top:1px; }
+
+/* ---------- modal ---------- */
+.modal{ position:fixed; inset:0; z-index:90; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(4,7,10,.66); opacity:0; pointer-events:none; transition:opacity .18s ease; }
+.modal.show{ opacity:1; pointer-events:auto; }
+.card{ width:min(660px,100%); max-height:82vh; overflow:auto; background:#161d23; color:#ddd2bd; border:2px solid #3d4a54; border-radius:18px; padding:18px 18px 20px; box-shadow:8px 8px 0 rgba(0,0,0,.6), 0 0 0 1px rgba(255,179,71,.18); }
+.card-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; gap:10px; }
+.card-head h2{ margin:0; font-family:var(--serif); font-size:19px; letter-spacing:1.5px; color:#ffcf85; }
+.close{ width:30px; height:30px; border-radius:50%; border:1.5px solid #56656f; background:#222c34; color:var(--ivory); box-shadow:2px 2px 0 #04070a; cursor:pointer; font-size:12px; font-weight:800; flex:none; padding:0; }
+.help h3{ margin:16px 0 6px; font-size:14px; letter-spacing:.4px; color:#ffcf85; }
+.help h3:first-of-type{ margin-top:2px; }
+.help p{ font-size:13px; line-height:1.85; color:#cdc2ad; margin:0; }
+.help ul{ margin:0; padding-left:18px; }
+.help li{ font-size:13px; line-height:1.9; color:#cdc2ad; }
+.help li b{ color:#f3e9d2; }
+.kbd{ display:inline-block; padding:0 6px; border-radius:5px; border:1.5px solid #6b7d89; background:#232d35; color:#ffe3ad; font-size:11px; line-height:1.55; font-family:var(--mono); box-shadow:1px 1px 0 #04070a; }
+.help .tipbox{ margin-top:10px; padding:10px 12px; border:1.5px dashed #6b7d89; border-radius:10px; background:#1c242c; font-size:12.5px; line-height:1.85; color:#d6cbb6; }
+.help .tipbox b{ color:#ffd98a; }
+
+@media (max-width: 640px){
+  .top{ padding:8px 10px 2px; }
+  .logo{ width:34px; height:34px; font-size:17px; border-radius:10px; }
+  h1{ font-size:19px; letter-spacing:1.8px; }
+  .brand p{ display:none; }
+  .btn{ padding:6px 10px; font-size:12px; }
+  .btn.round{ width:30px; height:30px; }
+  .btn.mini{ width:25px; height:25px; }
+  .stage{ padding:2px 10px 4px; gap:5px; }
+  .board{ border-radius:12px; box-shadow:0 0 0 2px #44525c, 0 0 0 4px #0a0f13, 0 7px 16px rgba(0,0,0,.5); }
+  .steppers{ gap:8px; }
+  .rot-name{ font-size:10.5px; }
+  .rot-let{ font-size:13.5px; width:16px; }
+  .dock{ padding:6px 7px calc(8px + env(safe-area-inset-bottom)); gap:5px; }
+  .row{ gap:4px; }
+  .row-label{ display:none; }
+  .chip{ font-size:10px; padding:3px 7px; }
+  .plugs{ gap:3px; }
+  .plug{ width:24px; height:24px; font-size:11.5px; border-radius:6px; }
+  .kb{ gap:4px; }
+  .krow{ gap:4px; }
+  .key{ width:32px; height:33px; font-size:14px; border-radius:7px; }
+  #outText{ font-size:13.5px; letter-spacing:1.8px; min-width:min(240px,58vw); padding:5px 10px; min-height:30px; }
+  .toasts{ top:48px; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="brand">
+      <div class="logo">🔐</div>
+      <div><h1>恩尼格玛密码机</h1><p>ENIGMA TOY · ROTORS I · II · III · REFLECTOR B</p></div>
+    </div>
+    <div class="top-right">
+      <button class="btn pill" id="btnHelp" type="button">❓ 玩法</button>
+      <button class="btn round" id="btnSound" type="button" title="音效开关 (M)" aria-label="音效开关">🔊</button>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <div class="board" id="board"><canvas id="wheels"></canvas></div>
+    <div class="steppers" id="steppers">
+      <span class="step-group"><span class="rot-name">左轮</span><button class="btn mini step" data-rot="0" data-d="-1" type="button" aria-label="左轮回拨">◀</button><span class="rot-let" id="rotLet0">A</span><button class="btn mini step" data-rot="0" data-d="1" type="button" aria-label="左轮前拨">▶</button><span class="rot-notch">缺口 Q</span></span>
+      <span class="step-group"><span class="rot-name">中轮</span><button class="btn mini step" data-rot="1" data-d="-1" type="button" aria-label="中轮回拨">◀</button><span class="rot-let" id="rotLet1">A</span><button class="btn mini step" data-rot="1" data-d="1" type="button" aria-label="中轮前拨">▶</button><span class="rot-notch">缺口 E</span></span>
+      <span class="step-group"><span class="rot-name">右轮</span><button class="btn mini step" data-rot="2" data-d="-1" type="button" aria-label="右轮回拨">◀</button><span class="rot-let" id="rotLet2">A</span><button class="btn mini step" data-rot="2" data-d="1" type="button" aria-label="右轮前拨">▶</button><span class="rot-notch">缺口 V</span></span>
+    </div>
+  </main>
+
+  <footer class="dock">
+    <div class="row">
+      <span class="row-label">接线板</span>
+      <div class="plugs" id="plugs"></div>
+    </div>
+
+    <div class="kb" id="kb"></div>
+
+    <div class="outrow">
+      <span class="row-label">密文</span>
+      <div id="outText" aria-live="polite"></div>
+      <span class="chip" id="outCount">0 字</span>
+      <span class="chip" id="chipStart">起点 · —</span>
+    </div>
+
+    <div class="row">
+      <button class="btn" id="btnRandom" type="button">🎲 随机设置</button>
+      <button class="btn" id="btnReset" type="button">↩ 重置</button>
+      <button class="btn accent" id="btnDecrypt" type="button" title="把转子拨回本条消息起点，用当前密文再打一遍">🔓 试译回来</button>
+      <button class="btn" id="btnBack" type="button">⌫ 删一字</button>
+      <button class="btn" id="btnClear" type="button">🧹 清空</button>
+      <button class="btn" id="btnCopy" type="button">📋 复制</button>
+    </div>
+  </footer>
+</div>
+<div class="toasts" id="toasts"></div>
+
+<div class="modal" id="helpModal" aria-hidden="true">
+  <div class="card help">
+    <div class="card-head"><h2>玩法说明</h2><button class="close" data-close="helpModal" type="button">✕</button></div>
+    <h3>这是什么</h3>
+    <p>恩尼格玛（Enigma）是德国人阿瑟·谢尔比乌斯（Arthur Scherbius）在 1918 年申请专利的<b>转子密码机</b>。每按一个键，右轮先转一格，电流依次穿过三只转子和一面「反射器」再折返回来，点亮另一个字母的灯——同一个字母连按两次，出来的是两个不同的密文字母。这里完全按 Enigma I 的真实接线实现：<b>转子 I · II · III，反射器 B，接线板最多 10 对插线</b>。</p>
+    <h3>操作</h3>
+    <ul>
+      <li>直接<b>敲键盘</b>（或点屏幕上的键）打字；密文字母所在的键会亮起琥珀灯，密文按 5 个字母一组显示在下方</li>
+      <li>轮子外圈是 26 个字母，<b>顶部指针</b>指着的就是当前字母，中间米色圆盘把它放大显示；轮缘上的<b>红点</b>是缺口标记</li>
+      <li>右轮走到缺口 <b>V</b> 后，下一次按键会把中轮带动一格；中轮走到缺口 <b>E</b> 后，下一次按键会把左轮一起带动——这就是著名的「双重步进」，注意看红点</li>
+      <li><b>接线板</b>：点两个字母接成一对（最多 10 对，每对一种颜色），再点已接的字母拆线。接线的字母先互换再进机器，出来时再互换一次</li>
+      <li>「🔓 试译回来」：Enigma 的加密和解密是同一件事——把转子拨回这条消息的起点，再把密文打一遍，就回到原文。这个按钮替你做完这件事</li>
+      <li>转子也可用下方 ◀ ▶ 手动拨；「🎲 随机设置」生成随机密钥（转子位置 + 9–10 对插线）；设置、密文和声音开关会自动保存</li>
+      <li>快捷键：字母键打字　<span class="kbd">Backspace</span> 删一字　<span class="kbd">Esc</span> 关弹窗</li>
+    </ul>
+    <h3>可以试试</h3>
+    <div class="tipbox">
+      <b>①</b> 保持初始状态（AAA、不接线），依次按 H E L L O W O R L D，密文是 <b>ILBDAAMTAZ</b>；再点「🔓 试译回来」，它变回 HELLOWORLD。<br>
+      <b>②</b> 同样的 AAA、不接线，连按五个 A，得到 <b>BDZGO</b>——五个相同的明文字母变成了五个不同的密文字母。<br>
+      <b>③</b> 反射器保证<b>任何字母都不会被加密成它自己</b>——这是当年破译者最重要的突破口。<br>
+      <b>④</b> 给 A 和 B 接一根线，再打一遍密文：结果会完全不同，但「试译回来」照样能还原。
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+(function(){
+  // =====================================================================
+  //  常量：Enigma I 的真实接线
+  // =====================================================================
+  const SAVE_KEY = 'enigma-toy-v1';
+  const ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const ROTOR_WIRING = ['EKMFLGDQVZNTOWYHXUSPAIBRCJ', 'AJDKSIRUXBLHWTMCQGZNPYFVOE', 'BDFHJLCPRTXVZNYEIWGAKMUSQO'];
+  const ROTOR_NOTCH  = ['Q', 'E', 'V'];
+  const ROTOR_NAMES  = ['I', 'II', 'III'];
+  const REFLECTOR    = 'YRUHQSLDPXNGOKMIEBFZCWVJAT';
+  const ROTOR_CAPTION = ['左轮', '中轮', '右轮'];
+  const NOTCH = ROTOR_NOTCH.map(ch => ch.charCodeAt(0) - 65);
+  const WIR  = ROTOR_WIRING.map(s => Array.from(s, ch => ch.charCodeAt(0) - 65));
+  const IWIR = WIR.map(w => { const inv = new Array(26); for (let i = 0; i < 26; i++) inv[w[i]] = i; return inv; });
+  const REFL = Array.from(REFLECTOR, ch => ch.charCodeAt(0) - 65);
+  const KEY_ROWS = ['QWERTZUIOP', 'ASDFGHJKL', 'YXCVBNM'];
+  const PLUG_COLORS = ['#e0584a', '#e08a3c', '#e3c13f', '#7fbf4d', '#3fb59a', '#3f97d1', '#6f7ff0', '#a56fe0', '#e06fae', '#b99b6b'];
+  const TAU = Math.PI * 2;
+
+  // =====================================================================
+  //  状态
+  // =====================================================================
+  let pos = [0, 0, 0];          // 左/中/右轮的当前字母（0..25）
+  let disp = [0, 0, 0];         // 画布上轮子动画的显示角度（浮点）
+  let plugPairs = [];           // [[a,b], ...] a<b
+  let pending = -1;             // 接线板上等待配对的字母
+  let out = '';                 // 密文（或解回来的原文）
+  let startPos = null;          // 本条消息开始时的转子位置
+  let currentLamp = -1;
+  let lampTimer = 0;
+  let sound = true;
+
+  function posToStr(p){ return p.map(v => ALPHA[v]).join(''); }
+
+  function loadSave(){
+    const def = { pos: [0, 0, 0], plugs: [], out: '', start: null, sound: true };
+    try{
+      const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+      if (!s || typeof s !== 'object') return def;
+      if (typeof s.pos === 'string' && /^[A-Z]{3}$/.test(s.pos)) def.pos = Array.from(s.pos, ch => ch.charCodeAt(0) - 65);
+      if (Array.isArray(s.plugs)){
+        const used = new Set();
+        for (const pr of s.plugs){
+          if (typeof pr !== 'string' || !/^[A-Z]{2}$/.test(pr)) continue;
+          const a = pr.charCodeAt(0) - 65, b = pr.charCodeAt(1) - 65;
+          if (a === b || used.has(a) || used.has(b) || def.plugs.length >= 10) continue;
+          used.add(a); used.add(b);
+          def.plugs.push(a < b ? [a, b] : [b, a]);
+        }
+      }
+      if (typeof s.out === 'string' && /^[A-Z]*$/.test(s.out) && s.out.length <= 240) def.out = s.out;
+      if (def.out && typeof s.start === 'string' && /^[A-Z]{3}$/.test(s.start)) def.start = Array.from(s.start, ch => ch.charCodeAt(0) - 65);
+      def.sound = s.sound !== false;
+      return def;
+    }catch(e){ return def; }
+  }
+  const saved = loadSave();
+  pos = saved.pos.slice();
+  plugPairs = saved.plugs.map(p => p.slice());
+  out = saved.out;
+  startPos = saved.start ? saved.start.slice() : null;
+  sound = saved.sound;
+  disp = pos.map(v => v);
+
+  function persist(){
+    try{
+      localStorage.setItem(SAVE_KEY, JSON.stringify({
+        pos: posToStr(pos),
+        plugs: plugPairs.map(p => ALPHA[p[0]] + ALPHA[p[1]]),
+        out,
+        start: startPos ? posToStr(startPos) : null,
+        sound
+      }));
+    }catch(e){}
+  }
+  let persistTimer = 0;
+  function persistSoon(){
+    clearTimeout(persistTimer);
+    persistTimer = setTimeout(() => { if (persistTimer){ persistTimer = 0; persist(); } }, 200);
+  }
+
+  // =====================================================================
+  //  恩尼格玛核心
+  // =====================================================================
+  function plugSwap(c){
+    for (let i = 0; i < plugPairs.length; i++){
+      if (plugPairs[i][0] === c) return plugPairs[i][1];
+      if (plugPairs[i][1] === c) return plugPairs[i][0];
+    }
+    return c;
+  }
+  function stepRotors(){
+    const midAtNotch = pos[1] === NOTCH[1];
+    const rightAtNotch = pos[2] === NOTCH[2];
+    if (midAtNotch){ pos[0] = (pos[0] + 1) % 26; pos[1] = (pos[1] + 1) % 26; }
+    else if (rightAtNotch){ pos[1] = (pos[1] + 1) % 26; }
+    pos[2] = (pos[2] + 1) % 26;
+  }
+  function encipherCode(c){
+    let x = plugSwap(c);
+    for (let i = 2; i >= 0; i--) x = (WIR[i][(x + pos[i]) % 26] - pos[i] + 26) % 26;
+    x = REFL[x];
+    for (let i = 0; i < 3; i++) x = (IWIR[i][(x + pos[i]) % 26] - pos[i] + 26) % 26;
+    return plugSwap(x);
+  }
+
+  // =====================================================================
+  //  音频（WebAudio 合成：按键闷响 + 棘轮咔嗒）
+  // =====================================================================
+  let actx = null, master = null, noiseBuf = null;
+  function ensureAudio(){
+    if (!actx){
+      try{
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        actx = new AC();
+        master = actx.createGain();
+        master.gain.value = 0.9;
+        master.connect(actx.destination);
+        noiseBuf = actx.createBuffer(1, Math.floor(actx.sampleRate * 0.06), actx.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+      }catch(e){ actx = null; master = null; }
+    }
+    if (actx && actx.state === 'suspended'){ try{ actx.resume(); }catch(e){} }
+    return actx;
+  }
+  function noiseBurst(freq, gain, dur){
+    if (!actx || !master || !noiseBuf) return;
+    try{
+      const t0 = actx.currentTime;
+      const src = actx.createBufferSource(); src.buffer = noiseBuf;
+      const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = freq; bp.Q.value = 1.2;
+      const g = actx.createGain();
+      g.gain.setValueAtTime(gain, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      src.connect(bp); bp.connect(g); g.connect(master);
+      src.start(t0); src.stop(t0 + dur + 0.02);
+    }catch(e){}
+  }
+  function voiceTone(freq, dur, gain, slideTo){
+    if (!actx || !master) return;
+    try{
+      const t0 = actx.currentTime;
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(freq, t0);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(gain, t0 + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(master);
+      o.start(t0); o.stop(t0 + dur + 0.03);
+    }catch(e){}
+  }
+  const sfx = {
+    tick(){ if (actx && sound) voiceTone(520, 0.03, 0.025, 700); },
+    key(){
+      if (!actx || !sound) return;
+      noiseBurst(1500, 0.085, 0.035);
+      voiceTone(95, 0.05, 0.06, 60);
+    },
+    ratchet(){ if (actx && sound) noiseBurst(3000, 0.03, 0.012); },
+    swoosh(){ if (actx && sound) voiceTone(300, 0.14, 0.03, 640); }
+  };
+
+  // =====================================================================
+  //  画布：三只转子
+  // =====================================================================
+  let canvas, ctx, board, stage, kbEl, plugsEl, outTextEl, outCountEl, chipStartEl, toastsEl;
+  let cssW = 795, cssH = 320, topPad = 39, bottomPad = 30, dia = 250, dprNow = 1;
+  let centers = [0, 0, 0], cyHub = 0;
+
+  function calcSizes(d){
+    const tp = Math.round(d * 0.13) + 6;
+    const bp = Math.max(20, Math.round(d * 0.09) + 8);
+    return { topPad: tp, bottomPad: bp, cssW: Math.round(d * 3.14 + 10), cssH: tp + Math.round(d) + bp };
+  }
+  function layout(){
+    const availW = Math.max(240, stage.clientWidth - 24) - 6;
+    const availH = Math.max(150, stage.clientHeight - 12 - 40) - 6;
+    let d = Math.min((availW - 10) / 3.14, 250);
+    const cap = (availH - 26) / 1.225;
+    d = Math.max(84, Math.min(d, cap));
+    const s = calcSizes(d);
+    dia = d; topPad = s.topPad; bottomPad = s.bottomPad; cssW = s.cssW; cssH = s.cssH;
+    const gapC = d * 1.07;
+    centers = [cssW / 2 - gapC, cssW / 2, cssW / 2 + gapC];
+    cyHub = topPad + d / 2;
+    dprNow = Math.min(window.devicePixelRatio || 1, 2);
+    board.style.width = (cssW + 6) + 'px';
+    canvas.style.width = cssW + 'px';
+    canvas.style.height = cssH + 'px';
+    const pxW = Math.round(cssW * dprNow), pxH = Math.round(cssH * dprNow);
+    if (canvas.width !== pxW) canvas.width = pxW;
+    if (canvas.height !== pxH) canvas.height = pxH;
+    renderWheels();
+  }
+
+  function renderWheels(){
+    if (!ctx) return;
+    const W = cssW, H = cssH, R = dia / 2;
+    ctx.setTransform(dprNow, 0, 0, dprNow, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+
+    for (let i = 0; i < 3; i++){
+      const cx = centers[i], cy = cyHub;
+      const dsp = ((disp[i] % 26) + 26) % 26;
+      const cur = ((pos[i] % 26) + 26) % 26;
+
+      // 轮底阴影
+      ctx.beginPath(); ctx.arc(cx, cy + R * 0.03, R * 0.985, 0, TAU);
+      ctx.fillStyle = 'rgba(0,0,0,.42)'; ctx.fill();
+
+      // 钢圈
+      const rimG = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
+      rimG.addColorStop(0, '#8fa0ad'); rimG.addColorStop(0.3, '#39434b'); rimG.addColorStop(0.55, '#66757f'); rimG.addColorStop(0.8, '#2b333a'); rimG.addColorStop(1, '#7c8d99');
+      ctx.beginPath(); ctx.arc(cx, cy, R * 0.955, 0, TAU);
+      ctx.lineWidth = R * 0.07; ctx.strokeStyle = rimG; ctx.stroke();
+
+      // 轮盘
+      const discG = ctx.createRadialGradient(cx - R * 0.25, cy - R * 0.3, R * 0.1, cx, cy, R * 0.93);
+      discG.addColorStop(0, '#313c45'); discG.addColorStop(0.55, '#232b32'); discG.addColorStop(1, '#151b20');
+      ctx.beginPath(); ctx.arc(cx, cy, R * 0.92, 0, TAU); ctx.fillStyle = discG; ctx.fill();
+      ctx.lineWidth = Math.max(1, R * 0.012); ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.stroke();
+
+      // 装饰环线
+      ctx.beginPath(); ctx.arc(cx, cy, R * 0.52, 0, TAU);
+      ctx.lineWidth = Math.max(1, R * 0.012); ctx.strokeStyle = 'rgba(255,255,255,.055)'; ctx.stroke();
+
+      // 26 个字母
+      const fontN = (R * 0.245).toFixed(1);
+      for (let v = 0; v < 26; v++){
+        const ang = -Math.PI / 2 + (v - dsp) * TAU / 26;
+        const lx = cx + Math.cos(ang) * R * 0.745;
+        const ly = cy + Math.sin(ang) * R * 0.745;
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate(ang + Math.PI / 2);
+        ctx.font = (v === cur ? '800 ' : '600 ') + fontN + 'px Georgia, "Times New Roman", serif';
+        ctx.fillStyle = v === cur ? '#ffd98a' : 'rgba(233,222,202,.86)';
+        ctx.fillText(ALPHA[v], 0, 0);
+        ctx.restore();
+      }
+
+      // 缺口红点
+      const nAng = -Math.PI / 2 + (NOTCH[i] - dsp) * TAU / 26;
+      const nx = cx + Math.cos(nAng) * R * 0.875, ny = cy + Math.sin(nAng) * R * 0.875;
+      let nd = NOTCH[i] - dsp; nd = ((nd % 26) + 26) % 26; if (nd > 13) nd -= 26;
+      if (Math.abs(nd) < 0.6){
+        ctx.beginPath(); ctx.arc(nx, ny, R * 0.115, 0, TAU);
+        ctx.fillStyle = 'rgba(224,88,74,.35)'; ctx.fill();
+      }
+      ctx.beginPath(); ctx.arc(nx, ny, R * 0.048, 0, TAU);
+      ctx.fillStyle = '#e0584a'; ctx.fill();
+      ctx.lineWidth = Math.max(1, R * 0.012); ctx.strokeStyle = 'rgba(30,8,5,.8)'; ctx.stroke();
+
+      // 中央窗口（米色圆盘 + 大字母）
+      const hubR = R * 0.335;
+      const hubG = ctx.createRadialGradient(cx - hubR * 0.3, cy - hubR * 0.35, hubR * 0.15, cx, cy, hubR);
+      hubG.addColorStop(0, '#fbf2dc'); hubG.addColorStop(0.75, '#ecdfc2'); hubG.addColorStop(1, '#cfc19f');
+      ctx.beginPath(); ctx.arc(cx, cy, hubR, 0, TAU); ctx.fillStyle = hubG; ctx.fill();
+      ctx.lineWidth = Math.max(1.5, R * 0.035); ctx.strokeStyle = '#0c1115'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, hubR * 0.88, 0, TAU);
+      ctx.lineWidth = Math.max(1, R * 0.014); ctx.strokeStyle = 'rgba(40,30,16,.28)'; ctx.stroke();
+      ctx.font = '900 ' + (R * 0.62).toFixed(1) + 'px Georgia, "Times New Roman", serif';
+      ctx.fillStyle = '#1a2026';
+      ctx.fillText(ALPHA[cur], cx, cy + R * 0.025);
+
+      // 顶部指针
+      const apexY = cy - R * 0.972, baseY = cy - R * 1.185, halfW = R * 0.08;
+      ctx.beginPath();
+      ctx.moveTo(cx - halfW, baseY); ctx.lineTo(cx + halfW, baseY); ctx.lineTo(cx, apexY); ctx.closePath();
+      const pg = ctx.createLinearGradient(0, baseY, 0, apexY);
+      pg.addColorStop(0, '#ffe4a3'); pg.addColorStop(1, '#e08a20');
+      ctx.fillStyle = pg; ctx.fill();
+      ctx.lineWidth = Math.max(1, R * 0.016); ctx.strokeStyle = 'rgba(20,12,4,.85)'; ctx.stroke();
+
+      // 底部说明
+      const capFont = Math.max(10, Math.round(dia * 0.068));
+      ctx.font = '700 ' + capFont + 'px "PingFang SC","Microsoft YaHei",system-ui,sans-serif';
+      ctx.fillStyle = 'rgba(150,168,182,.85)';
+      ctx.fillText(ROTOR_CAPTION[i] + ' · 转子 ' + ROTOR_NAMES[i] + ' · 缺口 ' + ROTOR_NOTCH[i], cx, H - bottomPad * 0.5);
+    }
+  }
+
+  // =====================================================================
+  //  渲染循环：轮子缓动
+  // =====================================================================
+  let lastFrame = 0;
+  function loop(){
+    const t = performance.now() / 1000;
+    const dt = lastFrame ? Math.min(0.06, t - lastFrame) : 0.016;
+    lastFrame = t;
+    for (let i = 0; i < 3; i++){
+      let d = (pos[i] - disp[i]) % 26;
+      if (d > 13) d -= 26;
+      if (d < -13) d += 26;
+      disp[i] += d * Math.min(1, dt * 11);
+      if (Math.abs(d) < 0.0008) disp[i] = pos[i];
+      disp[i] = ((disp[i] % 26) + 26) % 26;
+    }
+    renderWheels();
+    requestAnimationFrame(loop);
+  }
+
+  // =====================================================================
+  //  UI 引用与更新
+  // =====================================================================
+  const keyEls = {};
+  const plugEls = {};
+
+  function updateRotLabels(){
+    for (let i = 0; i < 3; i++) document.getElementById('rotLet' + i).textContent = ALPHA[pos[i]];
+  }
+  function updateOut(){
+    outTextEl.textContent = out ? out.replace(/(.{5})/g, '$1 ').trim() : '';
+    outCountEl.textContent = out.length + ' 字';
+    chipStartEl.textContent = '起点 · ' + (startPos ? posToStr(startPos) : '—');
+  }
+  function updatePlugs(){
+    for (const ch in plugEls){
+      const el = plugEls[ch];
+      el.classList.remove('paired', 'pending');
+      el.style.removeProperty('--pc');
+      el.querySelector('.pp').textContent = '';
+      el.style.background = ''; el.style.borderColor = ''; el.style.color = '';
+    }
+    plugPairs.forEach((p, k) => {
+      const color = PLUG_COLORS[k % PLUG_COLORS.length];
+      for (const v of p){
+        const el = plugEls[ALPHA[v]];
+        el.classList.add('paired');
+        el.style.setProperty('--pc', color);
+        el.querySelector('.pp').textContent = ALPHA[v === p[0] ? p[1] : p[0]];
+      }
+    });
+    if (pending >= 0) plugEls[ALPHA[pending]].classList.add('pending');
+  }
+  function setLamp(code){
+    if (currentLamp >= 0 && keyEls[ALPHA[currentLamp]]) keyEls[ALPHA[currentLamp]].classList.remove('lit');
+    currentLamp = code;
+    clearTimeout(lampTimer);
+    if (code >= 0 && keyEls[ALPHA[code]]){
+      keyEls[ALPHA[code]].classList.add('lit');
+      lampTimer = setTimeout(() => {
+        if (currentLamp === code && keyEls[ALPHA[code]]) keyEls[ALPHA[code]].classList.remove('lit');
+        currentLamp = -1;
+      }, 950);
+    }
+  }
+  function flashKey(el){
+    if (!el) return;
+    el.classList.add('down');
+    setTimeout(() => el.classList.remove('down'), 110);
+  }
+
+  // =====================================================================
+  //  核心动作
+  // =====================================================================
+  function pressLetter(ch){
+    const code = ch.charCodeAt(0) - 65;
+    if (code < 0 || code > 25) return null;
+    if (out.length === 0) startPos = pos.slice();
+    stepRotors();
+    const res = encipherCode(code);
+    out += ALPHA[res];
+    if (out.length > 240) out = out.slice(-240);
+    setLamp(res);
+    sfx.key(); sfx.ratchet();
+    updateOut(); updateRotLabels();
+    persistSoon();
+    return ALPHA[res];
+  }
+  function doBackspace(){
+    if (!out.length) return;
+    out = out.slice(0, -1);
+    if (!out.length) startPos = null;
+    setLamp(-1);
+    sfx.ratchet();
+    updateOut();
+    persistSoon();
+  }
+  function clearOut(){
+    out = ''; startPos = null;
+    setLamp(-1);
+    if (pending >= 0){ pending = -1; updatePlugs(); }
+    updateOut();
+    persist();
+  }
+  function decryptBack(){
+    if (!out.length){ toast('🔓', '还没有密文', '先敲几个字母，再来试译'); return false; }
+    const cipher = out;
+    const start = (startPos || pos).slice();
+    pos = start.slice();
+    let res = '';
+    for (const ch of cipher){
+      stepRotors();
+      res += ALPHA[encipherCode(ch.charCodeAt(0) - 65)];
+    }
+    out = res;
+    startPos = start;
+    setLamp(-1);
+    sfx.swoosh();
+    updateOut(); updateRotLabels();
+    persist();
+    toast('🔓', '已用相同设置把密文解回来', 'Enigma 的加密和解密是同一件事：转子回到起点 ' + posToStr(start) + '，密文再走一遍就是原文');
+    return res;
+  }
+  function randomize(){
+    for (let i = 0; i < 3; i++) pos[i] = (Math.random() * 26) | 0;
+    const letters = Array.from({ length: 26 }, (_, i) => i);
+    for (let i = letters.length - 1; i > 0; i--){ const j = (Math.random() * (i + 1)) | 0; [letters[i], letters[j]] = [letters[j], letters[i]]; }
+    const pairCount = 9 + ((Math.random() * 2) | 0);
+    plugPairs = [];
+    for (let k = 0; k < pairCount; k++){
+      const a = letters[2 * k], b = letters[2 * k + 1];
+      plugPairs.push(a < b ? [a, b] : [b, a]);
+    }
+    pending = -1;
+    out = ''; startPos = null;
+    setLamp(-1);
+    sfx.swoosh();
+    updateRotLabels(); updateOut(); updatePlugs();
+    persist();
+    toast('🎲', '随机密钥已生成', '转子位置 ' + posToStr(pos) + ' · ' + plugPairs.length + ' 对插线（旧密文已清空）');
+  }
+  function resetAll(){
+    pos = [0, 0, 0];
+    plugPairs = []; pending = -1;
+    out = ''; startPos = null;
+    setLamp(-1);
+    sfx.swoosh();
+    updateRotLabels(); updateOut(); updatePlugs();
+    persist();
+    toast('↩', '已重置', '转子回 AAA、拆掉全部接线、清空密文');
+  }
+  function nudge(rot, d){
+    pos[rot] = (pos[rot] + d + 26) % 26;
+    sfx.ratchet();
+    updateRotLabels();
+    persistSoon();
+  }
+  function onPlug(code){
+    const pi = plugPairs.findIndex(p => p[0] === code || p[1] === code);
+    if (pi >= 0){
+      plugPairs.splice(pi, 1);
+      pending = -1;
+      updatePlugs(); persistSoon();
+      return;
+    }
+    if (pending < 0){
+      pending = code;
+      updatePlugs();
+      return;
+    }
+    if (pending === code){
+      pending = -1;
+      updatePlugs();
+      return;
+    }
+    if (plugPairs.length >= 10){
+      pending = -1;
+      updatePlugs();
+      toast('⚠️', '接线板已满', 'Enigma 的接线板最多 10 对插线，先点一个已接的字母拆一对');
+      return;
+    }
+    const a = pending, b = code;
+    plugPairs.push(a < b ? [a, b] : [b, a]);
+    pending = -1;
+    sfx.tick();
+    updatePlugs(); persistSoon();
+  }
+  function copyOut(){
+    if (!out.length){ toast('📋', '还没有密文', '先敲几个字母再来复制'); return; }
+    const done = () => toast('📋', '已复制密文', out.length + ' 个字母，去粘贴吧');
+    const fail = () => toast('📋', '复制没成功', '可以直接选中密文手动复制');
+    try{
+      if (navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(out).then(done, () => fallbackCopy() ? done() : fail());
+      } else {
+        fallbackCopy() ? done() : fail();
+      }
+    }catch(e){
+      fallbackCopy() ? done() : fail();
+    }
+  }
+  function fallbackCopy(){
+    try{
+      const ta = document.createElement('textarea');
+      ta.value = out; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    }catch(e){ return false; }
+  }
+  function setSound(v){
+    sound = !!v;
+    document.getElementById('btnSound').textContent = sound ? '🔊' : '🔇';
+    persist();
+    if (sound){ ensureAudio(); sfx.tick(); }
+  }
+
+  // =====================================================================
+  //  UI 工具
+  // =====================================================================
+  function toast(icon, title, sub){
+    while (toastsEl.children.length >= 3) toastsEl.firstElementChild.remove();
+    const el = document.createElement('div'); el.className = 'toast';
+    const ic = document.createElement('span'); ic.className = 't-ico'; ic.textContent = icon;
+    const bd = document.createElement('div'); bd.className = 't-body';
+    const b = document.createElement('b'); b.textContent = title;
+    bd.appendChild(b);
+    if (sub){ const s = document.createElement('small'); s.textContent = sub; bd.appendChild(s); }
+    el.appendChild(ic); el.appendChild(bd);
+    toastsEl.appendChild(el);
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 380); }, 2600);
+  }
+  function openModal(id){ const m = document.getElementById(id); m.classList.add('show'); m.setAttribute('aria-hidden', 'false'); }
+  function closeModal(m){ m.classList.remove('show'); m.setAttribute('aria-hidden', 'true'); }
+
+  // =====================================================================
+  //  构建 DOM 控件与事件
+  // =====================================================================
+  function buildControls(){
+    // 键盘（同时也是灯盘）
+    KEY_ROWS.forEach(rowStr => {
+      const row = document.createElement('div'); row.className = 'krow';
+      for (const ch of rowStr){
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'key'; b.dataset.k = ch; b.textContent = ch;
+        b.setAttribute('aria-label', '按键 ' + ch);
+        b.addEventListener('click', () => {
+          ensureAudio();
+          flashKey(b); b.blur();
+          pressLetter(ch);
+        });
+        row.appendChild(b); keyEls[ch] = b;
+      }
+      kbEl.appendChild(row);
+    });
+
+    // 接线板
+    for (let i = 0; i < 26; i++){
+      const ch = ALPHA[i];
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'plug'; b.dataset.l = ch;
+      b.appendChild(document.createTextNode(ch));
+      const pp = document.createElement('i'); pp.className = 'pp'; b.appendChild(pp);
+      b.setAttribute('aria-label', '接线 ' + ch);
+      b.addEventListener('click', () => { ensureAudio(); sfx.tick(); onPlug(i); b.blur(); });
+      plugsEl.appendChild(b); plugEls[ch] = b;
+    }
+
+    // 转子微调
+    document.querySelectorAll('.step').forEach(btn => btn.addEventListener('click', () => {
+      ensureAudio(); nudge(+btn.dataset.rot, +btn.dataset.d);
+    }));
+
+    // 功能按钮
+    document.getElementById('btnRandom').addEventListener('click', () => { ensureAudio(); randomize(); });
+    document.getElementById('btnReset').addEventListener('click', () => { ensureAudio(); resetAll(); });
+    document.getElementById('btnDecrypt').addEventListener('click', () => { ensureAudio(); decryptBack(); });
+    document.getElementById('btnBack').addEventListener('click', () => { ensureAudio(); doBackspace(); });
+    document.getElementById('btnClear').addEventListener('click', () => { ensureAudio(); clearOut(); toast('🧹', '已清空密文', '转子位置和接线保持不变'); });
+    document.getElementById('btnCopy').addEventListener('click', () => { ensureAudio(); copyOut(); });
+    document.getElementById('btnHelp').addEventListener('click', () => { ensureAudio(); sfx.tick(); openModal('helpModal'); });
+    document.getElementById('btnSound').addEventListener('click', () => { ensureAudio(); setSound(!sound); });
+    document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => closeModal(document.getElementById(b.dataset.close))));
+    document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m) closeModal(m); }));
+
+    // 第一次手势唤醒音频
+    window.addEventListener('pointerdown', () => { ensureAudio(); }, { passive: true });
+
+    // 物理键盘
+    window.addEventListener('keydown', e => {
+      const modal = document.querySelector('.modal.show');
+      if (e.key === 'Escape'){
+        if (modal){ e.preventDefault(); document.querySelectorAll('.modal.show').forEach(closeModal); }
+        return;
+      }
+      if (modal) return;
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'Backspace'){ e.preventDefault(); ensureAudio(); doBackspace(); return; }
+      if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); return; }
+      if (e.key && e.key.length === 1){
+        const up = e.key.toUpperCase();
+        if (up >= 'A' && up <= 'Z'){
+          e.preventDefault();
+          ensureAudio();
+          flashKey(keyEls[up]);
+          pressLetter(up);
+        }
+      }
+    });
+
+    window.addEventListener('resize', layout);
+    window.addEventListener('orientationchange', () => setTimeout(layout, 120));
+    window.addEventListener('pagehide', persist);
+    if (typeof ResizeObserver !== 'undefined'){
+      const ro = new ResizeObserver(() => layout());
+      ro.observe(document.querySelector('.dock'));
+      ro.observe(document.querySelector('.top'));
+      ro.observe(stage);
+    }
+  }
+
+  function init(){
+    canvas = document.getElementById('wheels');
+    ctx = canvas.getContext('2d');
+    board = document.getElementById('board');
+    stage = document.getElementById('stage');
+    kbEl = document.getElementById('kb');
+    plugsEl = document.getElementById('plugs');
+    outTextEl = document.getElementById('outText');
+    outCountEl = document.getElementById('outCount');
+    chipStartEl = document.getElementById('chipStart');
+    toastsEl = document.getElementById('toasts');
+
+    document.getElementById('btnSound').textContent = sound ? '🔊' : '🔇';
+    buildControls();
+    updateRotLabels();
+    updatePlugs();
+    updateOut();
+    layout();
+    requestAnimationFrame(loop);
+  }
+
+  // =====================================================================
+  //  调试 / 测试接口
+  // =====================================================================
+  window.__enigma = {
+    get pos(){ return posToStr(pos); },
+    get start(){ return startPos ? posToStr(startPos) : null; },
+    get out(){ return out; },
+    get plugs(){ return plugPairs.map(p => ALPHA[p[0]] + ALPHA[p[1]]); },
+    get pending(){ return pending >= 0 ? ALPHA[pending] : null; },
+    get lamp(){ return currentLamp >= 0 ? ALPHA[currentLamp] : null; },
+    get sound(){ return sound; },
+    get audioState(){ return actx ? actx.state : 'none'; },
+    get geom(){ return { dia, cssW, cssH, topPad, bottomPad, centers: centers.slice(), cy: cyHub, W: canvas.width, H: canvas.height, dpr: dprNow, boardW: cssW + 6 }; },
+    get disp(){ return disp.slice(); },
+    setPos(str){
+      if (typeof str !== 'string' || !/^[A-Z]{3}$/.test(str)) return false;
+      pos = Array.from(str, ch => ch.charCodeAt(0) - 65);
+      updateRotLabels(); persistSoon();
+      return true;
+    },
+    press(ch){ return pressLetter(String(ch).toUpperCase()); },
+    nudge(rot, d){ nudge(+rot, +d); },
+    pair(a, b){
+      const ca = String(a).toUpperCase().charCodeAt(0) - 65, cb = String(b).toUpperCase().charCodeAt(0) - 65;
+      if (ca < 0 || ca > 25 || cb < 0 || cb > 25 || ca === cb) return false;
+      if (plugPairs.length >= 10) return false;
+      const has = plugPairs.some(p => p[0] === ca || p[1] === ca || p[0] === cb || p[1] === cb);
+      if (has) return false;
+      plugPairs.push(ca < cb ? [ca, cb] : [cb, ca]);
+      updatePlugs(); persistSoon();
+      return true;
+    },
+    clearPlugs(){ plugPairs = []; pending = -1; updatePlugs(); persistSoon(); },
+    clearOut, decryptBack, doBackspace, randomize, resetAll, setSound,
+    copyOut(){ copyOut(); }
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>
